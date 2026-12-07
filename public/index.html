@@ -279,6 +279,12 @@
 
   function submitCode(code) {
     code = String(code || '').trim();
+    // QR-Codes enthalten einen Link (…/?scan=NUMMER). Ein Scanner am Pi tippt ihn
+    // komplett ein, daher hier die eigentliche Nummer herausziehen.
+    const m = code.match(/[?&]scan=([^&#\s]+)/i);
+    if (m) {
+      try { code = decodeURIComponent(m[1]); } catch (_) { code = m[1]; }
+    }
     if (!code) return;
     queue.push(code);
     drain();
@@ -337,6 +343,17 @@
       submitCode(fromUrl);
     }
     focusInput();
+
+    // Externer Leser (z. B. ACR122U-Bridge) meldet Codes über den Server
+    try {
+      const es = new EventSource('/api/events');
+      es.onmessage = (ev) => {
+        try {
+          const m = JSON.parse(ev.data);
+          if (m && m.type === 'tag' && m.code) submitCode(m.code);
+        } catch (_) { /* ignorieren */ }
+      };
+    } catch (_) { /* ohne Leser weiter */ }
   })();
 })();
 </script>

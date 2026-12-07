@@ -31,3 +31,8 @@ Karten-Nummern und Asset-Tags dürfen sich daher nicht überschneiden
 
 Einen NFC-Aufkleber mit dieser Adresse beschreiben, dann bucht das Antippen das Gerät:
 `http://SERVER-IP:3040/?scan=GER-001`
+
+## Leser (ACR122U) anbinden
+Ein externer Leser sendet `POST /api/tag` mit `{"code":"RPI-001"}` (Header `x-reader-key`, falls
+`READER_KEY` gesetzt ist). Der Server reicht den Code per Server-Sent Events (`/api/events`) an alle
+offenen Kiosk-Seiten weiter. Das Windows-Programm liegt in `leser-windows/`.

@@ -229,9 +229,51 @@ function serveStatic(req, res) {
   });
 }
 
+// ---------------------------------------------------------------
+// Leser-Schnittstelle: Ein externer Leser (z. B. ACR122U am Windows-PC oder
+// am Raspberry Pi) meldet per POST /api/tag einen gelesenen Code. Der Server
+// reicht ihn per Server-Sent Events an alle offenen Kiosk-Seiten weiter, die
+// ihn wie einen normalen Scan verarbeiten.
+// ---------------------------------------------------------------
+const READER_KEY = process.env.READER_KEY || '';
+const eventClients = new Set();
+
+function broadcast(obj) {
+  const line = 'data: ' + JSON.stringify(obj) + '\n\n';
+  for (const c of eventClients) c.write(line);
+}
+
+setInterval(() => {
+  for (const c of eventClients) c.write(': ping\n\n');
+}, 20_000).unref();
+
 const server = http.createServer(async (req, res) => {
   try {
     const pathname = new URL(req.url, 'http://x').pathname;
+
+    if (req.method === 'GET' && pathname === '/api/events') {
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-store',
+        Connection: 'keep-alive',
+        'X-Accel-Buffering': 'no',
+      });
+      res.write('retry: 2000\n\n');
+      eventClients.add(res);
+      req.on('close', () => eventClients.delete(res));
+      return;
+    }
+    if (req.method === 'POST' && pathname === '/api/tag') {
+      if (READER_KEY && req.headers['x-reader-key'] !== READER_KEY) {
+        return sendJson(res, 401, { ok: false, message: 'Falscher Leser-Schlüssel.' });
+      }
+      const body = await readBody(req);
+      const code = String(body.code || '').trim().slice(0, 200);
+      if (!code) return sendJson(res, 400, { ok: false, message: 'Kein Code.' });
+      broadcast({ type: 'tag', code });
+      console.log('Leser-Code: ' + code + ' → ' + eventClients.size + ' Kiosk-Seite(n)');
+      return sendJson(res, 200, { ok: true, kiosks: eventClients.size });
+    }
 
     if (req.method === 'GET' && pathname === '/api/health') {
       return sendJson(res, 200, { ok: true });

@@ -9,5 +9,6 @@ services:
       - SNIPEIT_URL=${SNIPEIT_URL:-http://192.168.2.40:8095}
       - SNIPEIT_TOKEN=${SNIPEIT_TOKEN}
       - IDLE_SECONDS=${IDLE_SECONDS:-45}
+      - READER_KEY=${READER_KEY:-}
       - TZ=Europe/Berlin
     restart: unless-stopped
