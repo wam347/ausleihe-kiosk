@@ -23,3 +23,8 @@ dasselbe in der .bat-Datei bei `set KEY=` ein.
 - "kein Code erkannt": Der Chip enthält keinen Link mit `?scan=…`. Neu beschreiben.
 - "keine Kiosk-Seite geöffnet": Seite im Browser öffnen, dann den Chip noch einmal auflegen.
 - "Kiosk nicht erreichbar": Adresse/Port in der .bat prüfen.
+
+## Karten ohne Link (z. B. Mifare Classic, 4-Byte-Nummer)
+Lässt sich ein Chip nicht als NTAG lesen, sendet das Programm stattdessen die Chip-Nummer (UID),
+z. B. `A43FE43D`. Trage diese Nummer in Snipe-IT beim Benutzer als *Mitarbeiternummer* ein,
+dann meldet die Karte ihn am Kiosk an. Abschalten: `-UidFallback $false`.

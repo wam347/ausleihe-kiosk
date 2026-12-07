@@ -4,7 +4,8 @@
 param(
     [string]$Kiosk  = "http://192.168.2.40:3050",
     [string]$Key    = "",
-    [string]$Reader = "ACR"
+    [string]$Reader = "ACR",
+    [bool]$UidFallback = $true   # Karten ohne NDEF-Link (z. B. Mifare Classic) ueber ihre UID anmelden
 )
 
 $cs = @'
@@ -243,6 +244,22 @@ function Send-Code([string]$code) {
         -Body $bytes -ContentType 'application/json; charset=utf-8' -Headers $headers -TimeoutSec 5
 }
 
+function Deliver([string]$code) {
+    try {
+        $resp = Send-Code $code
+        if ($resp.kiosks -lt 1) {
+            Write-Host "$code gelesen, aber keine Kiosk-Seite ist geoeffnet." -ForegroundColor Yellow
+            Beep 500 250
+        } else {
+            Write-Host "$code gesendet." -ForegroundColor Green
+            Beep 1200 120
+        }
+    } catch {
+        Write-Host ("Kiosk nicht erreichbar ({0}): {1}" -f $Kiosk, $_.Exception.Message) -ForegroundColor Red
+        Beep 300 400
+    }
+}
+
 function Beep([int]$freq, [int]$ms) { try { [Console]::Beep($freq, $ms) } catch { } }
 
 Write-Host "ACR122U-Bridge -> $Kiosk"
@@ -285,25 +302,18 @@ while ($true) {
             Beep 400 300
             continue
         }
-        try {
-            $resp = Send-Code $code
-            if ($resp.kiosks -lt 1) {
-                Write-Host "$code gelesen, aber keine Kiosk-Seite ist geoeffnet." -ForegroundColor Yellow
-                Beep 500 250
-            } else {
-                Write-Host "$code gesendet." -ForegroundColor Green
-                Beep 1200 120
-            }
-        } catch {
-            Write-Host ("Kiosk nicht erreichbar ({0}): {1}" -f $Kiosk, $_.Exception.Message) -ForegroundColor Red
-            Beep 300 400
-        }
+        Deliver $code
     } else {
         $fails++
         if ($fails -ge 3) {
-            Write-Host ("Chip {0}: {1}" -f $r.Uid, $r.Error) -ForegroundColor Yellow
-            Beep 400 300
             $present = $true
+            if ($UidFallback -and $r.Uid) {
+                Write-Host ("Chip {0}: {1} - nutze die Chip-Nummer." -f $r.Uid, $r.Error) -ForegroundColor DarkYellow
+                Deliver $r.Uid
+            } else {
+                Write-Host ("Chip {0}: {1}" -f $r.Uid, $r.Error) -ForegroundColor Yellow
+                Beep 400 300
+            }
         } else {
             Start-Sleep -Milliseconds 200
         }
